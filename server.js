@@ -7,14 +7,15 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
-// 1. تقديم الملفات الثابتة
-app.use(express.static(path.join(__dirname, 'public')));
+// السطر ده بيخلي السيرفر يقرأ الملفات من نفس الفولدر اللي فيه server.js
+app.use(express.static(__dirname));
 
-// 2. السطرين دول هما الحل.. بيجبروا السيرفر يفتح الـ index.html لو الطلب كان على المسار الرئيسي
+// توجيه الصفحة الرئيسية لملف index.html
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+// API لحفظ الباسورد
 app.post('/api/save', (req, res) => {
     const { fileName, password } = req.body;
     if (!fileName || !password) return res.status(400).json({ success: false });
