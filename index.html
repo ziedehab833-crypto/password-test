@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ZIP Cracker Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.62/dist/zip.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --primary: #10b981;
+            --primary-hover: #059669;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Cairo', sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .app-container {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 450px;
+            border-radius: 24px;
+            padding: 30px 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .app-container::before {
+            content: '';
+            position: absolute;
+            top: -50px; right: -50px;
+            width: 150px; height: 150px;
+            background: var(--primary);
+            filter: blur(100px);
+            opacity: 0.2;
+            border-radius: 50%;
+            z-index: 0;
+        }
+
+        .mute-btn {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            font-size: 20px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 10;
+            transition: 0.3s;
+        }
+        .mute-btn:hover { background: rgba(255,255,255,0.2); }
+
+        .header { text-align: center; margin-bottom: 25px; position: relative; z-index: 1; }
+        .header h1 { font-size: 24px; color: var(--text-main); font-weight: 700; margin-bottom: 5px; }
+        .header p { font-size: 13px; color: var(--text-muted); }
+
+        .file-upload {
+            background: rgba(255,255,255,0.03);
+            border: 2px dashed rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 20px 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 15px;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 110px;
+            text-align: center;
+        }
+        
+        .file-upload input[type="file"] { display: none; }
+        .file-upload .icon { font-size: 28px; margin-bottom: 8px; display: block; }
+        .file-upload .text { font-size: 14px; color: var(--text-muted); display: block; }
+        .file-upload .file-name { 
+            display: none; font-size: 14px; color: var(--primary); font-weight: 600; 
+            background: rgba(16, 185, 129, 0.1); padding: 6px 12px; border-radius: 8px; 
+            word-break: break-all; margin-top: 5px;
+        }
+
+        @media (hover: hover) {
+            .file-upload:hover { border-color: var(--primary); background: rgba(16, 185, 129, 0.05); }
+        }
+
+        .file-upload.selected { border-color: var(--primary); border-style: solid; background: rgba(16, 185, 129, 0.05); }
+        .file-upload.selected .text { display: none; }
+        .file-upload.selected .icon { display: none; }
+        .file-upload.selected .file-name { display: inline-block; }
+
+        .btn-start {
+            background: var(--primary);
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 15px;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+            z-index: 1;
+        }
+        .btn-start:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-2px); }
+        .btn-start:disabled { background: var(--text-muted); cursor: not-allowed; opacity: 0.7; }
+
+        .progress-container { margin-top: 20px; display: none; position: relative; z-index: 1; }
+        .progress-info { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+        .progress-bar-bg { background: rgba(255,255,255,0.1); border-radius: 10px; height: 8px; overflow: hidden; }
+        .progress-bar-fill { background: var(--primary); height: 100%; width: 0%; transition: width 0.1s linear; border-radius: 10px; }
+
+        .result-box {
+            display: none;
+            margin-top: 20px;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid var(--primary);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .result-box.error { background: rgba(239, 68, 68, 0.1); border-color: var(--danger); }
+        .result-box.error .password-text { color: var(--danger); font-size: 16px; }
+        .result-box h3 { color: var(--text-muted); font-size: 13px; margin-bottom: 10px; }
+        .password-text { font-size: 26px; font-weight: 700; color: var(--primary); letter-spacing: 1px; word-break: break-all; }
+        
+        .btn-copy {
+            margin-top: 15px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-copy:hover { background: rgba(255,255,255,0.2); }
+
+        /* تصميم سجل النتائج */
+        .history-container {
+            margin-top: 25px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 15px;
+            display: none;
+            position: relative;
+            z-index: 1;
+        }
+        .history-title { font-size: 14px; color: var(--text-muted); margin-bottom: 10px; display: flex; justify-content: space-between;}
+        .history-item { background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; display: flex; justify-content: space-between;}
+        .history-item span { color: var(--primary); font-weight: bold; }
+        
+        .spinner {
+            display: none;
+            width: 20px; height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <button id="muteBtn" class="mute-btn" onclick="toggleMute()">🔊</button>
+
+    <div class="header">
+        <h1>🔓 كاسر كلمات المرور</h1>
+        <p>فك تشفير ملفات ZIP بسرعة وأمان</p>
+    </div>
+
+    <label class="file-upload" id="boxZip">
+        <input type="file" id="zipFile" accept=".zip" onchange="updateFileName(this, 'boxZip', 'nameZip')">
+        <span class="icon">📁</span>
+        <span class="text">اضغط لاختيار الملف المقفول (ZIP)</span>
+        <span class="file-name" id="nameZip"></span>
+    </label>
+
+    <label class="file-upload" id="boxWordlist">
+        <input type="file" id="wordlistFile" accept=".txt" onchange="updateFileName(this, 'boxWordlist', 'nameWordlist')">
+        <span class="icon">📝</span>
+        <span class="text">اضغط لاختيار ملف كلمات المرور (TXT)</span>
+        <span class="file-name" id="nameWordlist"></span>
+    </label>
+
+    <button class="btn-start" id="startBtn" onclick="startCracking()">
+        <span id="btnText">بدء التجريب</span>
+        <div class="spinner" id="btnSpinner"></div>
+    </button>
+
+    <div class="progress-container" id="progressContainer">
+        <div class="progress-info">
+            <span id="progressStatus">جاري التحضير...</span>
+            <span id="progressPercent">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressBar"></div>
+        </div>
+    </div>
+
+    <div class="result-box" id="resultBox">
+        <h3 id="resultTitle">كلمة المرور الصحيحة:</h3>
+        <div class="password-text" id="passwordText"></div>
+        <button class="btn-copy" id="copyBtn" onclick="copyPassword()">📋 نسخ كلمة المرور</button>
+    </div>
+
+    <!-- قسم السجل (شغال بالـ localStorage) -->
+    <div class="history-container" id="historyContainer">
+        <div class="history-title">
+            <span>📜 سجل كلمات المرور السابقة</span>
+            <span style="color: var(--danger); cursor: pointer; font-size: 12px;" onclick="clearHistory()">مسح السجل</span>
+        </div>
+        <div id="historyList"></div>
+    </div>
+
+</div>
+
+<script>
+    let isMuted = false;
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    // تشغيل صوت النجاح
+    function playSuccessSound() {
+        if (isMuted) return;
+        const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+        notes.forEach((freq, index) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            const startTime = audioCtx.currentTime + (index * 0.15);
+            osc.start(startTime);
+            gain.gain.setValueAtTime(0.3, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.3);
+            osc.stop(startTime + 0.3);
+        });
+    }
+
+    function toggleMute() {
+        isMuted = !isMuted;
+        document.getElementById('muteBtn').innerText = isMuted ? '🔇' : '🔊';
+    }
+
+    function updateFileName(input, boxId, nameId) {
+        const box = document.getElementById(boxId);
+        const nameSpan = document.getElementById(nameId);
+        if (input.files && input.files[0]) {
+            box.classList.add('selected');
+            nameSpan.innerText = input.files[0].name;
+        }
+    }
+
+    function copyPassword() {
+        const pass = document.getElementById('passwordText').innerText;
+        navigator.clipboard.writeText(pass).then(() => {
+            const copyBtn = document.getElementById('copyBtn');
+            copyBtn.innerText = "✅ تم النسخ!";
+            setTimeout(() => { copyBtn.innerText = "📋 نسخ كلمة المرور"; }, 2000);
+        });
+    }
+
+    // --- إدارة السجل (بديل السيرفر) ---
+    function saveToHistory(fileName, password) {
+        let history = JSON.parse(localStorage.getItem('zipHistory')) || [];
+        history.unshift({ fileName, password, date: new Date().toLocaleDateString('ar-EG') });
+        if(history.length > 10) history.pop(); // الاحتفاظ بآخر 10 نتائج فقط
+        localStorage.setItem('zipHistory', JSON.stringify(history));
+        loadHistory();
+    }
+
+    function loadHistory() {
+        const historyContainer = document.getElementById('historyContainer');
+        const historyList = document.getElementById('historyList');
+        let history = JSON.parse(localStorage.getItem('zipHistory')) || [];
+
+        if (history.length === 0) {
+            historyContainer.style.display = 'none';
+            return;
+        }
+
+        historyContainer.style.display = 'block';
+        historyList.innerHTML = '';
+        history.forEach(item => {
+            historyList.innerHTML += `
+                <div class="history-item">
+                    <div style="text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:60%;">
+                        ${item.fileName}
+                    </div>
+                    <div><span>${item.password}</span></div>
+                </div>
+            `;
+        });
+    }
+
+    function clearHistory() {
+        localStorage.removeItem('zipHistory');
+        loadHistory();
+    }
+
+    // تحميل السجل أول ما الصفحة تفتح
+    window.onload = loadHistory;
+    // -----------------------------------
+
+    async function startCracking() {
+        const zipInput = document.getElementById('zipFile').files[0];
+        const wordlistInput = document.getElementById('wordlistFile').files[0];
+        
+        const btn = document.getElementById('startBtn');
+        const btnText = document.getElementById('btnText');
+        const spinner = document.getElementById('btnSpinner');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const progressPercent = document.getElementById('progressPercent');
+        const progressStatus = document.getElementById('progressStatus');
+        const resultBox = document.getElementById('resultBox');
+        const passwordText = document.getElementById('passwordText');
+        const resultTitle = document.getElementById('resultTitle');
+
+        if (!zipInput || !wordlistInput) {
+            alert('الرجاء اختيار الملف المقفول وملف الكلمات أولاً!');
+            return;
+        }
+
+        if (typeof zip === 'undefined') {
+            alert('خطأ: لم يتم تحميل مكتبة zip.js. تأكد من الإنترنت وحدث الصفحة.');
+            return;
+        }
+
+        if(audioCtx.state === 'suspended') audioCtx.resume(); // تفعيل الصوت
+
+        btn.disabled = true;
+        btnText.innerText = "جاري العمل...";
+        spinner.style.display = "block";
+        resultBox.style.display = "none";
+        resultBox.classList.remove('error');
+        progressContainer.style.display = "block";
+        progressBar.style.width = "0%";
+        progressPercent.innerText = "0%";
+        progressStatus.innerText = "قراءة ملف الكلمات...";
+
+        try {
+            const text = await wordlistInput.text();
+            const passwords = text.split(/\r?\n/).filter(p => p.trim() !== '');
+            
+            if (passwords.length === 0) throw new Error("ملف الكلمات فارغ!");
+
+            progressStatus.innerText = `تحميل ${passwords.length} كلمة...`;
+            
+            const reader = new zip.ZipReader(new zip.BlobReader(zipInput));
+            const entries = await reader.getEntries();
+            
+            if (entries.length === 0) throw new Error("الملف فارغ أو غير صالح!");
+
+            const entry = entries[0];
+            let found = false;
+            let lastUpdate = Date.now();
+
+            for (let i = 0; i < passwords.length; i++) {
+                const pass = passwords[i];
+
+                try {
+                    await entry.getData(new zip.BlobWriter(), { password: pass });
+                    
+                    found = true;
+                    progressBar.style.width = "100%";
+                    progressPercent.innerText = "100%";
+                    progressStatus.innerText = "تم بنجاح!";
+                    
+                    resultTitle.innerText = `تم العثور عليها بعد ${i + 1} محاولة:`;
+                    passwordText.innerText = pass;
+                    resultBox.style.display = "block";
+                    
+                    playSuccessSound();
+                    saveToHistory(zipInput.name, pass); // حفظ في السجل المحلي
+
+                    break;
+                } catch (e) {
+                    // كلمة مرور خاطئة
+                }
+
+                if (i % 100 === 0 || Date.now() - lastUpdate > 100) {
+                    const percent = Math.floor((i / passwords.length) * 100);
+                    progressBar.style.width = `${percent}%`;
+                    progressPercent.innerText = `${percent}%`;
+                    progressStatus.innerText = `تجربة: ${pass}`;
+                    
+                    lastUpdate = Date.now();
+                    await new Promise(r => setTimeout(r, 0)); 
+                }
+            }
+
+            if (!found) {
+                resultBox.classList.add('error');
+                resultTitle.innerText = "النتيجة:";
+                passwordText.innerText = "لم يتم العثور على كلمة المرور في الملف.";
+                resultBox.style.display = "block";
+                progressBar.style.width = "100%";
+                progressPercent.innerText = "100%";
+                progressStatus.innerText = "انتهى الملف بدون نتيجة.";
+            }
+
+            await reader.close();
+        } catch (error) {
+            resultBox.classList.add('error');
+            resultTitle.innerText = "خطأ:";
+            passwordText.innerText = error.message;
+            resultBox.style.display = "block";
+            progressStatus.innerText = "توقف بسبب خطأ.";
+        } finally {
+            btn.disabled = false;
+            btnText.innerText = "بدء التجريب";
+            spinner.style.display = "none";
+        }
+    }
+</script>
+
+</body>
+</html>
